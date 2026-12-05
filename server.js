@@ -1254,6 +1254,13 @@ class YahooMailMCPServer {
         const app = express();
         const port = process.env.PORT || 3000;
 
+        // Fail closed: without OAuth credentials the auth middleware lets every request through,
+        // which would expose the whole mailbox (read, move, delete) to anyone with the URL.
+        if (!process.env.OAUTH_CLIENT_ID || !process.env.OAUTH_CLIENT_SECRET) {
+            console.error('[Server] FATAL: refusing to start in SSE mode without OAUTH_CLIENT_ID and OAUTH_CLIENT_SECRET.');
+            process.exit(1);
+        }
+
         // Log startup configuration
         console.error('[Server] Starting in SSE mode');
         console.error('[Server] Port:', port);
@@ -1428,7 +1435,18 @@ class YahooMailMCPServer {
             }
 
             // Validate redirect_uri (must be Claude's callback)
-            if (!redirect_uri || (!redirect_uri.includes('claude.ai') && !redirect_uri.includes('claude.com') && !redirect_uri.includes('localhost'))) {
+            // Check the real hostname, not a substring: "https://evil.example/?claude.ai" must not pass.
+            const isAllowedRedirect = (uri) => {
+                try {
+                    const { protocol, hostname } = new URL(uri);
+                    const isLocal = hostname === 'localhost' || hostname === '127.0.0.1';
+                    const isClaude = ['claude.ai', 'claude.com'].some(d => hostname === d || hostname.endsWith('.' + d));
+                    return (isClaude && protocol === 'https:') || isLocal;
+                } catch {
+                    return false;
+                }
+            };
+            if (!redirect_uri || !isAllowedRedirect(redirect_uri)) {
                 console.error('[OAuth] Invalid redirect_uri:', redirect_uri);
                 return res.status(400).send('Invalid redirect_uri');
             }
