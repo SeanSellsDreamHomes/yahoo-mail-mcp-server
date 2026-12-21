@@ -6,7 +6,7 @@ services:
   - type: web
     name: yahoo-mail-mcp-server
     runtime: docker
-    plan: free  # Change to 'starter' or higher for production use
+    plan: starter  # Free spins down after idle and loses its in-memory OAuth tokens, which breaks unattended runs
     region: oregon  # Choose: oregon, frankfurt, singapore, ohio
 
     # Build configuration
@@ -28,6 +28,10 @@ services:
         sync: false  # Set this in Render Dashboard (Settings > Environment)
       - key: YAHOO_APP_PASSWORD
         sync: false  # Set this in Render Dashboard (Settings > Environment)
+      - key: OAUTH_CLIENT_ID
+        sync: false  # REQUIRED: the server refuses to start without it
+      - key: OAUTH_CLIENT_SECRET
+        sync: false  # REQUIRED: the server refuses to start without it
 
     # Health check configuration
     healthCheckPath: /health
